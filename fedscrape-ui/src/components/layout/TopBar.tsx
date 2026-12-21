@@ -1,6 +1,10 @@
 import { format } from 'date-fns'
+import { useAuth } from '@/contexts/AuthContext'
+import { NotificationBell } from '@/components/layout/NotificationBell'
 
 export function TopBar() {
+  const { isAuthenticated, user, login, logout } = useAuth()
+
   return (
     <header className='glass-panel rounded-none! sticky top-0 z-40 border-x-0 border-t-0'>
       <div className='mx-auto flex max-w-[1600px] items-center gap-4 px-4 py-3'>
@@ -35,6 +39,38 @@ export function TopBar() {
         >
           Curve
         </a>
+
+        <a
+          href='/alerts'
+          className='text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]'
+        >
+          Alerts
+        </a>
+
+        <NotificationBell />
+
+        {isAuthenticated ? (
+          <button
+            onClick={logout}
+            className='flex items-center gap-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]'
+          >
+            {user?.avatar_url && (
+              <img
+                src={user.avatar_url}
+                alt=''
+                className='size-5 rounded-full'
+              />
+            )}
+            <span className='hidden sm:inline'>{user?.name ?? 'Account'}</span>
+          </button>
+        ) : (
+          <button
+            onClick={() => login('google')}
+            className='text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]'
+          >
+            Sign in
+          </button>
+        )}
 
         <a
           href='https://ko-fi.com/fedrate'

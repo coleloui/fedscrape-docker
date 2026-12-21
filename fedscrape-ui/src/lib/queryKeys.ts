@@ -11,4 +11,6 @@ export const queryKeys = {
     ['rates', 'spread', rateA, rateB] as const,
   rateSnapshot: (date: string) => ['rates', 'snapshot', date] as const,
   notableMoves: ['rates', 'notable'] as const,
+  notifications: ['alerts', 'notifications'] as const,
+  subscriptions: ['alerts', 'subscriptions'] as const,
 }

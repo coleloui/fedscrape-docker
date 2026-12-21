@@ -19,6 +19,7 @@ from api.models.rate import (
     SpreadResponse,
     slug_to_display,
 )
+from api.services.alerts import evaluate_alerts
 from api.services.notable import compute_notable_events
 from api.services.scraper import scrape_latest
 from db.crud import (
@@ -129,6 +130,14 @@ async def refresh_rates(request: Request, session: AsyncSession = Depends(get_se
 
     count = await upsert_records(session, records)
     await cache_delete_pattern("rates:*")
+
+    try:
+        fired = await evaluate_alerts(session)
+        if fired:
+            logger.info("Fired %d alert notifications", fired)
+    except Exception:
+        logger.exception("Alert evaluation failed")
+
     return RefreshResponse(upserted=count)
 
 

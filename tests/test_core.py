@@ -10,6 +10,12 @@ import datetime
 import pytest
 
 from api.models.rate import slug_to_display
+from api.services.alerts import (
+    _check_condition,
+    _format_rate_label,
+    _get_rate_value,
+)
+from api.services.auth import create_token, decode_token
 from api.services.notable import (
     _detect_large_moves,
     _detect_period_extremes,
@@ -19,7 +25,12 @@ from api.services.notable import (
 )
 from api.services.scraper import _month_to_number
 from db.crud import upsert_record
-from db.models import RATE_TYPES, SCRAPE_COLUMN_MAP, RateRecord
+from db.models import (
+    RATE_TYPES,
+    SCRAPE_COLUMN_MAP,
+    AlertSubscription,
+    RateRecord,
+)
 
 # ---------------------------------------------------------------------------
 # Scraper unit tests (no network, no DB)
@@ -334,3 +345,112 @@ async def test_rate_series_date_range_filters_and_orders_oldest_first(async_clie
     data = response.json()["data"]
     assert [row["date"] for row in data] == ["2024-02-10", "2024-02-20"]
     assert [row["value"] for row in data] == ["5.25", "5.50"]
+
+
+# ---------------------------------------------------------------------------
+# Alert service unit tests
+# ---------------------------------------------------------------------------
+
+
+def test_get_rate_value_simple():
+    record = RateRecord(
+        date=datetime.date(2024, 1, 1), treasury_10y="4.25"
+    )
+    assert _get_rate_value(record, "treasury_10y") == 4.25
+
+
+def test_get_rate_value_spread():
+    record = RateRecord(
+        date=datetime.date(2024, 1, 1),
+        treasury_10y="4.25",
+        treasury_2y="4.00",
+    )
+    result = _get_rate_value(record, "spread:treasury_10y:treasury_2y")
+    assert result == pytest.approx(0.25)
+
+
+def test_get_rate_value_missing():
+    record = RateRecord(date=datetime.date(2024, 1, 1))
+    assert _get_rate_value(record, "treasury_10y") is None
+
+
+def test_get_rate_value_invalid_spread_format():
+    record = RateRecord(date=datetime.date(2024, 1, 1))
+    assert _get_rate_value(record, "spread:only_one") is None
+
+
+def test_check_condition_above():
+    sub = AlertSubscription(
+        condition="above", threshold=4.0
+    )
+    assert _check_condition(sub, 4.5) is True
+    assert _check_condition(sub, 3.5) is False
+
+
+def test_check_condition_below():
+    sub = AlertSubscription(
+        condition="below", threshold=4.0
+    )
+    assert _check_condition(sub, 3.5) is True
+    assert _check_condition(sub, 4.5) is False
+
+
+def test_check_condition_crosses():
+    sub = AlertSubscription(
+        condition="crosses", threshold=4.0
+    )
+    assert _check_condition(sub, 4.002) is True
+    assert _check_condition(sub, 4.1) is False
+
+
+def test_check_condition_unknown():
+    sub = AlertSubscription(condition="unknown", threshold=4.0)
+    assert _check_condition(sub, 4.0) is False
+
+
+def test_format_rate_label_simple():
+    assert _format_rate_label("treasury_10y") == "Treasury 10Y"
+
+
+def test_format_rate_label_spread():
+    result = _format_rate_label(
+        "spread:treasury_10y:treasury_2y"
+    )
+    assert "Treasury 10Y" in result
+    assert "Treasury 2Y" in result
+    assert "Spread" in result
+
+
+# ---------------------------------------------------------------------------
+# Auth service unit tests
+# ---------------------------------------------------------------------------
+
+
+def test_jwt_round_trip():
+    token = create_token(42, "test@example.com")
+    payload = decode_token(token)
+    assert payload["sub"] == "42"
+    assert payload["email"] == "test@example.com"
+
+
+# ---------------------------------------------------------------------------
+# Alert route smoke tests (require auth → expect 401)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_alert_subscriptions_requires_auth(client):
+    response = await client.get("/alerts/subscriptions")
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_alert_notifications_requires_auth(client):
+    response = await client.get("/alerts/notifications")
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_auth_me_requires_auth(client):
+    response = await client.get("/auth/me")
+    assert response.status_code == 401
