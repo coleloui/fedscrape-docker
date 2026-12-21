@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { TopBar } from '@/components/layout/TopBar'
 import { RateCardsRow } from '@/components/dashboard/RateCardsRow'
+import { NotableMoves } from '@/components/dashboard/NotableMoves'
 import { HistoricalTimeline } from '@/components/dashboard/HistoricalTimeline'
 import { RateOfChange } from '@/components/dashboard/RateOfChange'
 import { YieldCurveSnapshot } from '@/components/dashboard/YieldCurveSnapshot'
@@ -21,6 +22,7 @@ export function Dashboard2() {
 
       <main className='mx-auto max-w-[1600px] px-4 py-6'>
         <RateCardsRow />
+        <NotableMoves />
 
         {/* Main content: left column + right (chat) column */}
         <div className='mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[65%_1fr]'>
@@ -53,7 +55,6 @@ export function Dashboard2() {
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
       />
-
     </div>
   )
 }

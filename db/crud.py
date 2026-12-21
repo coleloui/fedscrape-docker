@@ -94,6 +94,16 @@ async def get_series(
     return [{"date": row[0], "value": row[1]} for row in result.all()]
 
 
+async def get_recent_records(
+    session: AsyncSession, limit: int = 91
+) -> list[RateRecord]:
+    """Return the N most recent records, newest first."""
+    result = await session.execute(
+        select(RateRecord).order_by(desc(RateRecord.date)).limit(limit)
+    )
+    return list(result.scalars().all())
+
+
 async def get_average(
     session: AsyncSession, rate_type: str, days: int = 30
 ) -> Optional[float]:

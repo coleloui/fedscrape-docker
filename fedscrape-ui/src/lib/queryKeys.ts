@@ -10,4 +10,5 @@ export const queryKeys = {
   spread: (rateA: string, rateB: string) =>
     ['rates', 'spread', rateA, rateB] as const,
   rateSnapshot: (date: string) => ['rates', 'snapshot', date] as const,
+  notableMoves: ['rates', 'notable'] as const,
 }
