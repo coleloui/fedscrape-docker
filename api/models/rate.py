@@ -1,7 +1,24 @@
 import datetime
+import re
 from typing import Optional
 
 from pydantic import BaseModel
+
+_DURATION_SUFFIX = re.compile(r"^(\d+)([a-z])$")
+
+
+def slug_to_display(slug: str) -> str:
+    """Convert a rate-type slug to a human-readable label."""
+    parts = []
+    for part in slug.split("_"):
+        duration_match = _DURATION_SUFFIX.match(part)
+        if duration_match:
+            parts.append(duration_match.group(1) + duration_match.group(2).upper())
+        elif len(part) <= 2:
+            parts.append(part.upper())
+        else:
+            parts.append(part.capitalize())
+    return " ".join(parts)
 
 
 class RateResponse(BaseModel):
@@ -70,3 +87,16 @@ class RateAverageResponse(BaseModel):
     display_name: str
     days: int
     average: Optional[float] = None
+
+
+class NotableEvent(BaseModel):
+    type: str
+    severity: str
+    rate_type: Optional[str] = None
+    headline: str
+    detail: str
+
+
+class NotableMovesResponse(BaseModel):
+    date: datetime.date
+    events: list[NotableEvent]

@@ -2,7 +2,6 @@
 
 import datetime
 import logging
-import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.cache import cache_delete_pattern, cache_get, cache_set
 from api.limiter import limiter
 from api.models.rate import (
+    NotableMovesResponse,
     RateAverageResponse,
     RateResponse,
     RateSeriesEntry,
@@ -17,7 +17,9 @@ from api.models.rate import (
     RateTypesResponse,
     RefreshResponse,
     SpreadResponse,
+    slug_to_display,
 )
+from api.services.notable import compute_notable_events
 from api.services.scraper import scrape_latest
 from db.crud import (
     get_average,
@@ -130,24 +132,23 @@ async def refresh_rates(request: Request, session: AsyncSession = Depends(get_se
     return RefreshResponse(upserted=count)
 
 
-_DURATION_SUFFIX = re.compile(r"^(\d+)([a-z])$")
+@router.get("/notable", response_model=NotableMovesResponse)
+@limiter.limit("60/minute")
+async def notable_moves(
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+):
+    """Return today's notable rate movements and market events."""
+    cache_key = "rates:notable"
+    cached = await cache_get(cache_key)
+    if cached is not None:
+        return cached
 
-
-def slug_to_display(slug: str) -> str:
-    """Convert a rate-type slug to a human-readable label.
-
-    Example: treasury_10y -> Treasury 10Y.
-    """
-    parts = []
-    for part in slug.split("_"):
-        duration_match = _DURATION_SUFFIX.match(part)
-        if duration_match:
-            parts.append(duration_match.group(1) + duration_match.group(2).upper())
-        elif len(part) <= 2:
-            parts.append(part.upper())
-        else:
-            parts.append(part.capitalize())
-    return " ".join(parts)
+    date, events = await compute_notable_events(session)
+    result = NotableMovesResponse(date=date, events=events)
+    data = result.model_dump(mode="json")
+    await cache_set(cache_key, data)
+    return data
 
 
 @router.get("/types", response_model=RateTypesResponse)

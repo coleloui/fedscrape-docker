@@ -8,8 +8,24 @@ import {
   yieldSpreadRatesSpreadGet,
 } from '@/api/generated'
 import { queryKeys } from '@/lib/queryKeys'
+import type { NotableMovesResponse } from '@/types/rates'
+
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || 'https://fed-scrape-api.up.railway.app'
 
 const RATES_STALE_TIME = 5 * 60 * 1000
+
+export function useNotableMoves() {
+  return useQuery({
+    queryKey: queryKeys.notableMoves,
+    queryFn: async (): Promise<NotableMovesResponse> => {
+      const res = await fetch(`${API_BASE}/rates/notable`)
+      if (!res.ok) throw new Error(`Notable moves fetch failed: ${res.status}`)
+      return res.json()
+    },
+    staleTime: RATES_STALE_TIME,
+  })
+}
 
 export function useLatestRates() {
   return useQuery({

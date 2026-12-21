@@ -9,6 +9,14 @@ import datetime
 
 import pytest
 
+from api.models.rate import slug_to_display
+from api.services.notable import (
+    _detect_large_moves,
+    _detect_period_extremes,
+    _detect_round_crosses,
+    _detect_spread_events,
+    _detect_streaks,
+)
 from api.services.scraper import _month_to_number
 from db.crud import upsert_record
 from db.models import RATE_TYPES, SCRAPE_COLUMN_MAP, RateRecord
@@ -40,6 +48,116 @@ def test_rate_types_length():
     assert len(RATE_TYPES) == 30
 
 
+def test_slug_to_display():
+    assert slug_to_display("federal_funds") == "Federal Funds"
+    assert slug_to_display("treasury_10y") == "Treasury 10Y"
+    assert slug_to_display("cp_nonfinancial_1m") == "CP Nonfinancial 1M"
+
+
+# ---------------------------------------------------------------------------
+# Notable-moves detection (pure functions, no DB)
+# ---------------------------------------------------------------------------
+
+
+def _make_records(values_by_day: list[dict]) -> list[RateRecord]:
+    """Build a list of RateRecords from dicts, newest-first (day 0 = latest)."""
+    base = datetime.date(2024, 6, 1)
+    records = []
+    for i, vals in enumerate(values_by_day):
+        records.append(
+            RateRecord(date=base - datetime.timedelta(days=i), **vals)
+        )
+    return records
+
+
+def test_detect_large_moves_flags_outlier():
+    # 90 days of ~0.01 daily changes, then a 0.15 jump on the latest day
+    records = []
+    base = datetime.date(2024, 6, 1)
+    for i in range(91):
+        val = 4.00 + (0.01 if i % 2 == 0 else 0.00)
+        if i == 0:
+            val = 4.15
+        record = RateRecord(
+            date=base - datetime.timedelta(days=i),
+            treasury_10y=str(val),
+        )
+        records.append(record)
+    events = _detect_large_moves(records)
+    assert any(e.type == "large_move" and e.rate_type == "treasury_10y" for e in events)
+
+
+def test_detect_large_moves_ignores_small_change():
+    records = _make_records([
+        {"treasury_10y": "4.01"},
+        {"treasury_10y": "4.00"},
+    ] + [{"treasury_10y": "4.00"} for _ in range(89)])
+    events = _detect_large_moves(records)
+    assert not any(e.rate_type == "treasury_10y" for e in events)
+
+
+def test_detect_period_extremes():
+    vals = [{"federal_funds": str(4.00 + i * 0.01)} for i in range(50)]
+    vals[0] = {"federal_funds": "5.00"}  # latest is highest
+    records = _make_records(vals)
+    events = _detect_period_extremes(records)
+    highs = [e for e in events if e.type == "period_extreme"]
+    assert any("high" in e.headline.lower() for e in highs)
+
+
+def test_detect_round_crosses():
+    records = _make_records([
+        {"treasury_10y": "4.02"},
+        {"treasury_10y": "3.98"},
+    ])
+    events = _detect_round_crosses(records)
+    assert any(e.type == "round_cross" and "4.0" in e.headline for e in events)
+
+
+def test_detect_round_crosses_no_cross():
+    records = _make_records([
+        {"treasury_10y": "4.02"},
+        {"treasury_10y": "4.01"},
+    ])
+    events = _detect_round_crosses(records)
+    assert not any(e.rate_type == "treasury_10y" for e in events)
+
+
+def test_detect_spread_events_inversion():
+    records = _make_records([
+        {"treasury_10y": "3.90", "treasury_2y": "4.00"},
+        {"treasury_10y": "4.05", "treasury_2y": "4.00"},
+    ])
+    events = _detect_spread_events(records)
+    spreads = [e for e in events if e.type == "spread_event"]
+    assert any("inverted" in e.headline.lower() for e in spreads)
+
+
+def test_detect_spread_events_no_change():
+    records = _make_records([
+        {"treasury_10y": "4.50", "treasury_2y": "4.00"},
+        {"treasury_10y": "4.49", "treasury_2y": "3.99"},
+    ])
+    events = _detect_spread_events(records)
+    assert not any("inverted" in e.headline.lower() for e in events)
+
+
+def test_detect_streaks():
+    # 6-day up streak for federal_funds
+    vals = [{"federal_funds": str(4.00 + (6 - i) * 0.05)} for i in range(7)]
+    records = _make_records(vals)
+    events = _detect_streaks(records)
+    assert any(e.type == "streak" and "up" in e.headline.lower() for e in events)
+
+
+def test_detect_streaks_too_short():
+    # 3-day streak — not enough
+    vals = [{"federal_funds": str(4.00 + (3 - i) * 0.05)} for i in range(4)]
+    records = _make_records(vals)
+    events = _detect_streaks(records)
+    assert not any(e.type == "streak" for e in events)
+
+
 # ---------------------------------------------------------------------------
 # Route smoke tests
 # ---------------------------------------------------------------------------
@@ -57,6 +175,15 @@ async def test_health_returns_json(client):
 
 
 @pytest.mark.asyncio
+async def test_notable_moves_without_db(client):
+    try:
+        response = await client.get("/rates/notable")
+        assert response.status_code in (200, 500, 503)
+    except Exception:
+        pass
+
+
+@pytest.mark.asyncio
 async def test_latest_rates_without_db(client):
     # Starlette re-raises unhandled exceptions through the ASGI transport even
     # after sending a 500 response, so we tolerate a ConnectionRefusedError here
@@ -64,6 +191,47 @@ async def test_latest_rates_without_db(client):
     try:
         response = await client.get("/rates/latest")
         assert response.status_code in (200, 404, 500, 503)
+    except Exception:
+        pass
+
+
+@pytest.mark.asyncio
+async def test_embed_rate_unknown_type_returns_404(client):
+    response = await client.get("/embed/rate/fake_type")
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_embed_rate_returns_html(client):
+    try:
+        response = await client.get("/embed/rate/treasury_10y")
+        assert response.status_code in (200, 500, 503)
+        if response.status_code == 200:
+            assert "text/html" in response.headers["content-type"]
+    except Exception:
+        pass
+
+
+@pytest.mark.asyncio
+async def test_embed_chart_returns_html(client):
+    try:
+        response = await client.get(
+            "/embed/chart/federal_funds?days=30"
+        )
+        assert response.status_code in (200, 500, 503)
+        if response.status_code == 200:
+            assert "text/html" in response.headers["content-type"]
+    except Exception:
+        pass
+
+
+@pytest.mark.asyncio
+async def test_embed_curve_returns_html(client):
+    try:
+        response = await client.get("/embed/curve")
+        assert response.status_code in (200, 500, 503)
+        if response.status_code == 200:
+            assert "text/html" in response.headers["content-type"]
     except Exception:
         pass
 
