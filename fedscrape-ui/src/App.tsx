@@ -6,6 +6,7 @@ import { Explorer } from '@/pages/Explorer'
 import { YieldCurve } from '@/pages/YieldCurve'
 import { Chat } from '@/pages/Chat'
 import { Calculator } from '@/pages/Calculator'
+import { CurveComparison } from '@/pages/CurveComparison'
 
 function App() {
   return (
@@ -14,6 +15,7 @@ function App() {
         {/* New single-page terminal layout — no shared Layout/Navbar shell. */}
         <Route index element={<Dashboard2 />} />
         <Route path='calculator' element={<Calculator />} />
+        <Route path='curve' element={<CurveComparison />} />
 
         {/* Old multi-page routes, kept temporarily for comparison during
             the redesign rollout — remove in a follow-up PR. */}
