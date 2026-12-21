@@ -3,6 +3,7 @@ import { useLatestRates, useRateSeries } from '@/hooks/useRates'
 import { formatDate, formatRate, parseRateValue } from '@/lib/formatters'
 import { computeSpread, type RateDataPoint } from '@/lib/rateUtils'
 import { Badge } from '@/components/ui/badge'
+import { EmbedButton } from '@/components/dashboard/EmbedButton'
 import type { RateSeriesEntry } from '@/types/rates'
 
 function toSparklineData(data: RateSeriesEntry[] | undefined): RateDataPoint[] {
@@ -20,7 +21,10 @@ function MiniSparkline({ data }: { data: RateDataPoint[] }) {
   return (
     <div className='h-10' aria-hidden='true'>
       <ResponsiveContainer width='100%' height='100%'>
-        <AreaChart data={data} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
+        <AreaChart
+          data={data}
+          margin={{ top: 2, right: 0, bottom: 0, left: 0 }}
+        >
           <Area
             type='monotone'
             dataKey='value'
@@ -39,27 +43,42 @@ function MiniSparkline({ data }: { data: RateDataPoint[] }) {
 
 function RateCard({
   label,
+  rateType,
   value,
   date,
   sparkline,
   badge,
 }: {
   label: string
+  rateType?: string
   value: number | null
   date: string | undefined
   sparkline: RateDataPoint[]
   badge?: { text: string; positive: boolean }
 }) {
   return (
-    <div className='glass-panel flex flex-col gap-2 p-4'>
+    <div className='glass-panel group flex flex-col gap-2 p-4'>
       <div className='flex items-center justify-between gap-2'>
-        <h3 className='text-xs font-normal text-[var(--text-secondary)]'>{label}</h3>
+        <h3 className='text-xs font-normal text-[var(--text-secondary)]'>
+          {label}
+        </h3>
+        {rateType && (
+          <div className='ml-auto opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100'>
+            <EmbedButton
+              embedType='rate'
+              rateType={rateType}
+              rateName={label}
+            />
+          </div>
+        )}
         {badge && (
           <Badge
             variant='secondary'
             className='text-[10px] font-medium'
             style={{
-              color: badge.positive ? 'var(--accent-green)' : 'var(--accent-red)',
+              color: badge.positive
+                ? 'var(--accent-green)'
+                : 'var(--accent-red)',
               backgroundColor: badge.positive
                 ? 'var(--accent-green-dim)'
                 : 'var(--accent-red-dim)',
@@ -110,30 +129,35 @@ export function RateCardsRow() {
       <div className='grid grid-cols-2 gap-3 lg:grid-cols-6'>
         <RateCard
           label='Federal Funds Rate'
+          rateType='federal_funds'
           value={parseRateValue(latest?.federal_funds)}
           date={latest?.date}
           sparkline={toSparklineData(ffr.data?.data)}
         />
         <RateCard
           label='2-Year Treasury'
+          rateType='treasury_2y'
           value={parseRateValue(latest?.treasury_2y)}
           date={latest?.date}
           sparkline={toSparklineData(y2.data?.data)}
         />
         <RateCard
           label='10-Year Treasury'
+          rateType='treasury_10y'
           value={parseRateValue(latest?.treasury_10y)}
           date={latest?.date}
           sparkline={toSparklineData(y10.data?.data)}
         />
         <RateCard
           label='30-Year Treasury'
+          rateType='treasury_30y'
           value={parseRateValue(latest?.treasury_30y)}
           date={latest?.date}
           sparkline={toSparklineData(y30.data?.data)}
         />
         <RateCard
           label='Bank Prime Loan'
+          rateType='bank_prime_loan'
           value={parseRateValue(latest?.bank_prime_loan)}
           date={latest?.date}
           sparkline={toSparklineData(prime.data?.data)}

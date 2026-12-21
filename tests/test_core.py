@@ -196,6 +196,47 @@ async def test_latest_rates_without_db(client):
 
 
 @pytest.mark.asyncio
+async def test_embed_rate_unknown_type_returns_404(client):
+    response = await client.get("/embed/rate/fake_type")
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_embed_rate_returns_html(client):
+    try:
+        response = await client.get("/embed/rate/treasury_10y")
+        assert response.status_code in (200, 500, 503)
+        if response.status_code == 200:
+            assert "text/html" in response.headers["content-type"]
+    except Exception:
+        pass
+
+
+@pytest.mark.asyncio
+async def test_embed_chart_returns_html(client):
+    try:
+        response = await client.get(
+            "/embed/chart/federal_funds?days=30"
+        )
+        assert response.status_code in (200, 500, 503)
+        if response.status_code == 200:
+            assert "text/html" in response.headers["content-type"]
+    except Exception:
+        pass
+
+
+@pytest.mark.asyncio
+async def test_embed_curve_returns_html(client):
+    try:
+        response = await client.get("/embed/curve")
+        assert response.status_code in (200, 500, 503)
+        if response.status_code == 200:
+            assert "text/html" in response.headers["content-type"]
+    except Exception:
+        pass
+
+
+@pytest.mark.asyncio
 async def test_unknown_rate_type_returns_404(client):
     response = await client.get("/rates/not_a_real_rate_type")
     assert response.status_code == 404

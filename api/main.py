@@ -10,7 +10,7 @@ from slowapi.errors import RateLimitExceeded
 
 from api.config import settings
 from api.limiter import limiter
-from api.routes import chat, health, rates
+from api.routes import chat, embed, health, rates
 from db.session import init_db
 
 logger = logging.getLogger(__name__)
@@ -44,4 +44,5 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(rates.router)
+app.include_router(embed.router)
 app.include_router(chat.router)

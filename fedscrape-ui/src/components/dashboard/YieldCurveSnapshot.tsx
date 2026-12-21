@@ -8,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { EmbedButton } from '@/components/dashboard/EmbedButton'
 import { useLatestRates } from '@/hooks/useRates'
 import { AXIS_STYLE, GRID_STYLE } from '@/lib/chartConfig'
 import { formatDate, parseRateValue } from '@/lib/formatters'
@@ -40,8 +41,14 @@ const INVERTED_COLOR = 'var(--chart-curve-inverted)'
 const SHORT_END_COLOR = [96, 165, 250] as const // --chart-curve-short (blue-400)
 const LONG_END_COLOR = [34, 211, 238] as const // --chart-curve-long (cyan-400)
 
-function lerpColor(from: readonly number[], to: readonly number[], t: number): string {
-  const [r, g, b] = from.map((channel, i) => Math.round(channel + (to[i] - channel) * t))
+function lerpColor(
+  from: readonly number[],
+  to: readonly number[],
+  t: number,
+): string {
+  const [r, g, b] = from.map((channel, i) =>
+    Math.round(channel + (to[i] - channel) * t),
+  )
   return `rgb(${r}, ${g}, ${b})`
 }
 
@@ -51,17 +58,26 @@ export function YieldCurveSnapshot() {
   const points = MATURITIES.map(({ label, field }) => ({
     label,
     yield: parseRateValue(latest?.[field] as string | null | undefined),
-  })).filter((point): point is { label: string; yield: number } => point.yield != null)
+  })).filter(
+    (point): point is { label: string; yield: number } => point.yield != null,
+  )
 
   const threeMonth = parseRateValue(latest?.treasury_3m)
   const tenYear = parseRateValue(latest?.treasury_10y)
-  const isInverted = threeMonth != null && tenYear != null && threeMonth > tenYear
+  const isInverted =
+    threeMonth != null && tenYear != null && threeMonth > tenYear
 
   return (
     <section aria-labelledby='yield-curve-heading' className='glass-panel p-4'>
-      <h2 id='yield-curve-heading' className='mb-2 text-sm font-medium text-[var(--text-primary)]'>
-        Yield Curve{latest ? ` — ${formatDate(latest.date)}` : ''}
-      </h2>
+      <div className='mb-2 flex items-center justify-between'>
+        <h2
+          id='yield-curve-heading'
+          className='m-0 text-sm font-medium text-[var(--text-primary)]'
+        >
+          Yield Curve{latest ? ` — ${formatDate(latest.date)}` : ''}
+        </h2>
+        <EmbedButton embedType='curve' rateName='Yield Curve' />
+      </div>
       <ResponsiveContainer width='100%' height={260}>
         <BarChart
           data={points}
