@@ -7,10 +7,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from starlette.middleware.sessions import SessionMiddleware
 
 from api.config import settings
 from api.limiter import limiter
-from api.routes import chat, embed, health, rates
+from api.routes import alerts, auth, chat, embed, health, rates
 from db.session import init_db
 
 logger = logging.getLogger(__name__)
@@ -41,8 +42,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(SessionMiddleware, secret_key=settings.JWT_SECRET)
 
 app.include_router(health.router)
 app.include_router(rates.router)
 app.include_router(embed.router)
 app.include_router(chat.router)
+app.include_router(auth.router)
+app.include_router(alerts.router)

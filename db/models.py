@@ -59,6 +59,51 @@ class RateRecord(SQLModel, table=True):
     inflation_long_term: Optional[str] = Field(default=None)
 
 
+class User(SQLModel, table=True):
+    __tablename__ = "users"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    email: str = Field(unique=True, index=True)
+    name: Optional[str] = Field(default=None)
+    avatar_url: Optional[str] = Field(default=None)
+    provider: str = Field(default="google")
+    provider_id: str = Field(default="")
+    created_at: datetime.datetime = Field(
+        default_factory=lambda: datetime.datetime.now(datetime.UTC)
+    )
+
+
+class AlertSubscription(SQLModel, table=True):
+    __tablename__ = "alert_subscriptions"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    rate_type: str = Field(default="")
+    condition: str = Field(default="above")
+    threshold: float = Field(default=0.0)
+    webhook_url: Optional[str] = Field(default=None)
+    active: bool = Field(default=True)
+    created_at: datetime.datetime = Field(
+        default_factory=lambda: datetime.datetime.now(datetime.UTC)
+    )
+
+
+class Notification(SQLModel, table=True):
+    __tablename__ = "notifications"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", index=True)
+    subscription_id: Optional[int] = Field(
+        default=None, foreign_key="alert_subscriptions.id"
+    )
+    headline: str = Field(default="")
+    detail: str = Field(default="")
+    read: bool = Field(default=False)
+    created_at: datetime.datetime = Field(
+        default_factory=lambda: datetime.datetime.now(datetime.UTC)
+    )
+
+
 # Maps the original H.15 HTML column header to the model field name.
 SCRAPE_COLUMN_MAP: dict[str, str] = {
     "Federal Funds": "federal_funds",
