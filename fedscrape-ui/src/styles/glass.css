@@ -14,8 +14,7 @@
   --glass-blur: blur(20px) saturate(160%);
   --glass-border: 1px solid rgba(255, 255, 255, 0.1);
   --glass-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.2);
   --glass-sheen: linear-gradient(
     135deg,
@@ -54,6 +53,9 @@
   --chart-curve-long: #22d3ee; /* cyan-400 — long end */
   --chart-curve-inverted: #f87171; /* red-400 — inverted curve */
   --chart-curve-1y-ago: #a78bfa; /* violet-400 */
+  --chart-curve-compare-1: #a78bfa; /* violet-400 */
+  --chart-curve-compare-2: #f59e0b; /* amber-500 */
+  --chart-curve-compare-3: #ec4899; /* pink-500 */
   /* 2-years-ago line reuses --text-secondary (zinc-400, identical value) */
 
   /* Chat bubbles */

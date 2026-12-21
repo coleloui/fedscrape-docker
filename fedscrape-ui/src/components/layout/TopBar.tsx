@@ -30,6 +30,13 @@ export function TopBar() {
         </a>
 
         <a
+          href='/curve'
+          className='text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]'
+        >
+          Curve
+        </a>
+
+        <a
           href='https://ko-fi.com/fedrate'
           target='_blank'
           rel='noopener noreferrer'
